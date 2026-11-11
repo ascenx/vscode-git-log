@@ -21,13 +21,13 @@ You can also install it from the command line:
 code --install-extension ascenx.git-log
 ```
 
-## What's new in v0.1.5
+## What's new in v0.1.6
 
-- **Git command log:** View the executed command, streamed output, exit status, and result directly in the panel. The latest log stays available per repository until dismissed or replaced by another operation; branch-switching operations show it only on failure.
-- **Correct branch targets:** Merge and rebase use the selected local branch even when a tag has the same name.
-- **Accurate date statistics:** In-range ancestor commits are counted even when commit timestamps are out of order, including across pagination boundaries.
+- **Searchable pull targets:** In `Pull (Rebase) from…`, choose a branch from the selected remote or type to filter suggestions. Opening the dropdown with an empty input puts the current branch's matching remote branch first; clearing the input closes suggestions.
+- **Faster date statistics:** File changes are calculated only for commits in the selected period. Periods with no matching commits skip file diffs, while commits with out-of-order timestamps remain correctly counted.
+- **Consistent dialog controls:** Remote and Target branch dropdown arrows share the same spacing, and Cancel buttons use the existing secondary action styling.
 
-See the [changelog](CHANGELOG.md#015) for details.
+See the [changelog](CHANGELOG.md#016) for details.
 
 ## Screenshots
 
@@ -158,7 +158,7 @@ npm run package
 - Refresh reads local repository state only. Fetch, Pull, and Push access the configured remote and reuse the system credential helper or SSH Agent.
 - Use `Git command log` to inspect operation output and results. Scroll up to pause automatic following, return to the bottom to resume, or click × to close the log; closing a running log does not cancel the operation.
 - In More actions, `Pull (Rebase)` runs `git pull --rebase` against the current branch's configured upstream. `Pull` continues to run `git pull` using the existing Git configuration.
-- Use `Pull (Rebase) from…` to select a configured remote and enter a branch name. It runs `git pull --rebase <remote> <branch>` without changing the current branch's upstream configuration.
+- Use `Pull (Rebase) from…` to select a configured remote, then choose a known remote branch from the Target branch dropdown or enter a branch name. Typing filters suggestions without regard to case; clearing the input closes the list. Opening the dropdown with an empty input lists the current branch's matching remote branch first, when available. Arrow keys and Enter support keyboard selection, and Escape closes suggestions before closing the dialog. It runs `git pull --rebase <remote> <branch>` without changing the current branch's upstream configuration.
 - Use `Stashes` to create, inspect, apply, pop, or drop saved work.
 
 ## Security and privacy

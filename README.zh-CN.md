@@ -21,13 +21,13 @@ Git Log 支持 VS Code 1.85.2 及更高版本，同时要求 Git 2.27 或更高�
 code --install-extension ascenx.git-log
 ```
 
-## v0.1.5 更新
+## v0.1.6 更新
 
-- **Git 命令日志：** 面板内的 `Git command log` 展示执行命令、实时输出、退出状态及操作结果。各仓库保留最近一次操作的日志，直到手动关闭或开始新操作；切换分支等操作仅在失败时显示日志。
-- **准确的分支目标：** Merge 和 Rebase 始终使用选中的本地分支，避免误用同名 Tag。
-- **准确的日期统计：** 即使 Commit 时间不按父子顺序递增，也能统计时间范围内的祖先提交，包括跨分页的情况。
+- **可搜索的 Pull 目标分支：** 在 `Pull (Rebase) from…` 中，可从所选 Remote 的下拉列表选择分支，也可输入名称筛选。输入为空时展开列表，会将当前分支的同名远程分支置顶；清空输入后收起候选列表。
+- **更快的日期统计：** 仅对所选时间范围内的提交计算文件变更，没有匹配提交时跳过全部文件 Diff，同时保留对时间乱序提交的准确统计。
+- **统一的弹窗控件：** Remote 和 Target branch 下拉箭头采用相同间距，Cancel 按钮使用现有次要操作按钮的配色与悬停样式。
 
-完整说明见 [Changelog](CHANGELOG.md#015)。
+完整说明见 [Changelog](CHANGELOG.md#016)。
 
 ## 功能截图
 
@@ -158,7 +158,7 @@ npm run package
 - Refresh 只读取本地状态；Fetch、Pull、Push 会访问用户现有 remote，并复用系统 credential helper/SSH Agent。
 - 使用 `Git command log` 查看操作输出和结果。向上滚动可暂停自动跟随，回到底部后恢复，点击 × 关闭日志；关闭运行中的日志不会取消操作。
 - 顶部更多操作中的 `Pull (Rebase)` 执行 `git pull --rebase`，使用当前分支配置的上游；原有 `Pull` 仍执行 `git pull`，遵循现有 Git 配置。
-- 使用 `Pull (Rebase) from…` 可选择已配置的 Remote 并填写分支名，执行 `git pull --rebase <remote> <branch>`，不会修改当前分支的上游配置。
+- 使用 `Pull (Rebase) from…` 可选择已配置的 Remote，再从 Target branch 下拉列表选择已知远程分支，或手动填写分支名。输入时按名称筛选且不区分大小写，清空输入后收起候选列表；输入为空时展开列表，会优先显示当前分支的同名远程分支（如果存在）。支持方向键和 Enter 选择，Escape 会先收起列表，再关闭弹窗。执行 `git pull --rebase <remote> <branch>`，不会修改当前分支的上游配置。
 - 顶部 `Stashes` 用于创建、查看、Apply、Pop 或 Drop 暂存工作。
 
 ## 安全与隐私

@@ -2,6 +2,18 @@
 
 All notable changes to Git Log are documented in this file.
 
+## 0.1.6
+
+### Changed
+
+- `Pull (Rebase) from…` now offers a target-branch dropdown for the selected remote, case-insensitive filtering as you type, and keyboard selection. Manual branch entry remains available. Clearing the input hides suggestions; opening the dropdown with an empty input puts the current branch's matching remote branch first.
+- Branch statistics now filter commit metadata by date before calculating line changes. Only matching non-merge commits require file diffs; periods with no matching commits skip file diffs entirely. Full history traversal is retained to count in-range ancestors with out-of-order timestamps correctly.
+
+### Fixed
+
+- Aligned the Remote and Target branch dropdown arrows and increased their right-side spacing.
+- Matched dialog Cancel buttons to the existing secondary action button colors and hover styling.
+
 ## 0.1.5
 
 ### Added
