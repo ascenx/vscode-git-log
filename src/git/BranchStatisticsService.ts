@@ -51,15 +51,10 @@ export class BranchStatisticsService {
       }
       const result = await this.runner.run(
         [
-          '-c',
-          'log.diffMerges=off',
           'log',
           '--no-color',
-          '--no-ext-diff',
-          '--no-textconv',
-          '--numstat',
+          '--no-patch',
           '-z',
-          '-M',
           // Filter dates after traversal: --since can prune in-range ancestors with newer dates.
           // --since-as-filter is unavailable in the minimum supported Git version (2.27).
           '--format=%x00%H%x00%P%x00%aN%x00%aE%x00%ct%x00',
@@ -77,12 +72,12 @@ export class BranchStatisticsService {
         },
       );
       const fields = result.stdout.toString('utf8').split('\0');
-      let author: AuthorStatistics | undefined;
-      let merge = false;
+      const diffAuthors = new Map<string, AuthorStatistics>();
       let commits = 0;
       for (let index = 0; index < fields.length; index++) {
         const field = fields[index]!;
         if (field === '' && OBJECT_ID.test(fields[index + 1] ?? '')) {
+          const hash = fields[index + 1]!;
           const parents = fields[index + 2]!;
           const authorName = fields[index + 3]!;
           const authorEmail = fields[index + 4]!;
@@ -90,26 +85,58 @@ export class BranchStatisticsService {
           // Pagination counts all visited commits, including those outside the date range.
           commits++;
           index += 5;
-          author = undefined;
           if (
             (bounds.dateFrom !== undefined && committedAt < bounds.dateFrom) ||
             (bounds.dateTo !== undefined && committedAt > bounds.dateTo)
           ) continue;
           const key = JSON.stringify([authorName, authorEmail]);
-          author = authors.get(key) ?? { authorName, authorEmail, ...emptyCounts() };
+          const author = authors.get(key) ?? { authorName, authorEmail, ...emptyCounts() };
           authors.set(key, author);
-          merge = parents.includes(' ');
           author.commits++;
-          if (merge) author.merges++;
-          continue;
+          if (parents.includes(' ')) author.merges++;
+          else diffAuthors.set(hash, author);
         }
-        const stat = /^\n?(\d+|-)\t(\d+|-)\t([\s\S]*)$/u.exec(field);
-        if (!stat) continue;
-        // A rename has two following NUL-delimited paths, which may contain tabs/newlines.
-        if (stat[3] === '') index += 2;
-        if (!author || merge || stat[1] === '-' || stat[2] === '-') continue;
-        author.additions += Number(stat[1]);
-        author.deletions += Number(stat[2]);
+      }
+      // Diff only matching non-merge commits; pages without matches need no file diffs.
+      if (diffAuthors.size) {
+        const diff = await this.runner.run(
+          [
+            'show',
+            '--no-walk',
+            '--no-color',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--numstat',
+            '-z',
+            '-M',
+            '--format=%x00%H%x00',
+            '--end-of-options',
+            ...diffAuthors.keys(),
+            '--',
+          ],
+          {
+            cwd,
+            ...(query.signal ? { signal: query.signal } : {}),
+            timeoutMs: 60_000,
+            maxStdoutBytes: 16 * 1024 * 1024,
+          },
+        );
+        const diffFields = diff.stdout.toString('utf8').split('\0');
+        let author: AuthorStatistics | undefined;
+        for (let index = 0; index < diffFields.length; index++) {
+          const field = diffFields[index]!;
+          if (field === '' && OBJECT_ID.test(diffFields[index + 1] ?? '')) {
+            author = diffAuthors.get(diffFields[++index]!);
+            continue;
+          }
+          const stat = /^\n?(\d+|-)\t(\d+|-)\t([\s\S]*)$/u.exec(field);
+          if (!stat) continue;
+          // A rename has two following NUL-delimited paths, which may contain tabs/newlines.
+          if (stat[3] === '') index += 2;
+          if (!author || stat[1] === '-' || stat[2] === '-') continue;
+          author.additions += Number(stat[1]);
+          author.deletions += Number(stat[2]);
+        }
       }
       if (commits < PAGE_SIZE) break;
     }

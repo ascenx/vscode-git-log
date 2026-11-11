@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitRunner } from '../../src/git/GitRunner';
 import { BranchStatisticsService } from '../../src/git/BranchStatisticsService';
 import { statisticsPeriodBounds } from '../../src/shared/statisticsPeriod';
@@ -35,7 +35,8 @@ async function fixture() {
       })
     ).stdout.trim();
   await git(['init', '-b', 'main']);
-  return { cwd, git, service: new BranchStatisticsService(new GitRunner()) };
+  const runner = new GitRunner();
+  return { cwd, git, runner, service: new BranchStatisticsService(runner) };
 }
 
 describe('branch statistics', () => {
@@ -155,8 +156,22 @@ describe('branch statistics', () => {
     expect(local).toMatchObject(localRange);
   });
 
+  it('does not calculate file changes when no commits match the period', async () => {
+    const { cwd, git, runner, service } = await fixture();
+    await writeFile(join(cwd, 'old.txt'), 'old content\n');
+    await git(['add', '.']);
+    await git(['commit', '-m', 'old commit'], 'Alice', '2020-01-01T00:00:00Z');
+    const revisions = [await git(['rev-parse', 'HEAD'])];
+    const run = vi.spyOn(runner, 'run');
+    const result = await service.getStatistics(cwd, { revisions, period: '7d', now });
+    expect(result.totals.commits).toBe(0);
+    expect(result.authors).toEqual([]);
+    expect(run.mock.calls.length).toBeGreaterThan(0);
+    expect(run.mock.calls.some(([args]) => args.includes('--numstat'))).toBe(false);
+  });
+
   it('counts in-range ancestors beyond a commit with an earlier committer date', async () => {
-    const { cwd, git, service } = await fixture();
+    const { cwd, git, runner, service } = await fixture();
     for (const [file, content, author, date] of [
       ['root.txt', 'first\nsecond\n', 'Alice', '2026-11-03T10:00:00Z'],
       ['excluded.txt', 'ignored\n', 'Bob', '2026-10-01T10:00:00Z'],
@@ -166,9 +181,15 @@ describe('branch statistics', () => {
       await git(['add', '.']);
       await git(['commit', '-m', file], author, date);
     }
+    const hashes = (await git(['log', '--topo-order', '--format=%H'])).split('\n');
+    const run = vi.spyOn(runner, 'run');
     const result = await service.getStatistics(cwd, {
-      revisions: [await git(['rev-parse', 'HEAD'])], period: '7d', now,
+      revisions: [hashes[0]!], period: '7d', now,
     });
+    const diffCalls = run.mock.calls.filter(([args]) => args.includes('--numstat'));
+    expect(diffCalls).toHaveLength(1);
+    expect(diffCalls[0]![0]).toEqual(expect.arrayContaining([hashes[0], hashes[2]]));
+    expect(diffCalls[0]![0]).not.toContain(hashes[1]);
     expect(result.totals).toEqual({ commits: 2, merges: 0, additions: 3, deletions: 0, netAdditions: 3 });
     expect(result.authors).toEqual([
       { authorName: 'Alice', authorEmail: 'alice@test', ...result.totals },
@@ -176,14 +197,19 @@ describe('branch statistics', () => {
   });
 
   it('keeps scanning past a page with no commits in the date range', async () => {
-    const { git, service, cwd } = await fixture();
+    const { git, service, cwd, runner } = await fixture();
     await git(['commit', '--allow-empty', '-m', 'in-range ancestor']);
+    const ancestor = await git(['rev-parse', 'HEAD']);
     for (let index = 0; index < 200; index++) {
       await git(['commit', '--allow-empty', '-m', `excluded ${String(index)}`], 'Bob', '2026-10-01T00:00:00Z');
     }
+    const run = vi.spyOn(runner, 'run');
     const result = await service.getStatistics(cwd, {
       revisions: [await git(['rev-parse', 'HEAD'])], period: '7d', now,
     });
+    const diffCalls = run.mock.calls.filter(([args]) => args.includes('--numstat'));
+    expect(diffCalls).toHaveLength(1);
+    expect(diffCalls[0]![0]).toContain(ancestor);
     expect(result.totals.commits).toBe(1);
     expect(result.authors).toEqual([
       { authorName: 'Alice', authorEmail: 'alice@test', ...result.totals },
