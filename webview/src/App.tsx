@@ -39,6 +39,7 @@ import { advanceCommitWindow } from './commitWindow';
 import { CommitList } from './CommitList';
 import { formatCommitDate } from './formatCommitDate';
 import { BranchStatistics } from './BranchStatistics';
+import { BranchCombobox } from './BranchCombobox';
 import { OperationLog, type OperationLogState } from './OperationLog';
 
 const MAX_OPERATION_LOG_LENGTH = 256 * 1024;
@@ -4670,25 +4671,48 @@ export function App() {
             <strong>{remoteBranchDialog.kind === 'pullRebase' ? 'Pull (Rebase) from…' : 'Push HEAD'}</strong>
             <label>
               <span>Remote</span>
-              <select
-                aria-label="Remote"
-                value={remoteBranchDialog.remote}
-                disabled={remoteBranchDialog.loading || selectedOperationInFlight}
-                onChange={(event) => setRemoteBranchDialog({ ...remoteBranchDialog, remote: event.target.value })}
-              >
-                {remoteBranchDialog.remotes.map((remote) => <option key={remote} value={remote}>{remote}</option>)}
-              </select>
+              <div className="remote-branch-select">
+                <select
+                  aria-label="Remote"
+                  value={remoteBranchDialog.remote}
+                  disabled={remoteBranchDialog.loading || selectedOperationInFlight}
+                  onChange={(event) => setRemoteBranchDialog({ ...remoteBranchDialog, remote: event.target.value })}
+                >
+                  {remoteBranchDialog.remotes.map((remote) => <option key={remote} value={remote}>{remote}</option>)}
+                </select>
+                <span className="remote-branch-indicator" aria-hidden="true">
+                  <span className="remote-branch-chevron" />
+                </span>
+              </div>
             </label>
-            <label>
+            <div className="operation-dialog-field">
               <span>Target branch</span>
-              <input
+              {remoteBranchDialog.kind === 'pullRebase' ? (
+                <BranchCombobox
+                  key={remoteBranchDialog.remote}
+                  branches={state.refs
+                    .filter((ref) => ref.kind === 'remote' && ref.remote === remoteBranchDialog.remote)
+                    .map((ref) => ref.shortName.slice(remoteBranchDialog.remote.length + 1))
+                    .filter((branch) => branch !== 'HEAD')
+                    .sort((a, b) => {
+                      if (!remoteBranchDialog.branch.trim() && a !== b) {
+                        if (a === selectedRepository?.currentBranch) return -1;
+                        if (b === selectedRepository?.currentBranch) return 1;
+                      }
+                      return a.localeCompare(b, 'en');
+                    })}
+                  value={remoteBranchDialog.branch}
+                  disabled={selectedOperationInFlight}
+                  onChange={(branch) => setRemoteBranchDialog({ ...remoteBranchDialog, branch })}
+                />
+              ) : <input
                 autoFocus
                 aria-label="Target branch"
                 value={remoteBranchDialog.branch}
                 disabled={selectedOperationInFlight}
                 onChange={(event) => setRemoteBranchDialog({ ...remoteBranchDialog, branch: event.target.value })}
-              />
-            </label>
+              />}
+            </div>
             {remoteBranchDialog.loading ? <span>Loading remotes…</span> : null}
             {remoteBranchDialog.error ? <span role="alert">{remoteBranchDialog.error}</span> : null}
             {!remoteBranchDialog.loading && !remoteBranchDialog.error && !remoteBranchDialog.remotes.length

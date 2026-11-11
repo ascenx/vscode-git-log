@@ -372,7 +372,7 @@ describe('WorkbenchApp', () => {
     expect(submit).toBeDisabled();
     loadPullRemotes(request.requestId, ['origin', 'team/origin']);
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Remote' }), { target: { value: 'team/origin' } });
-    const branch = within(dialog).getByRole('textbox', { name: 'Target branch' });
+    const branch = within(dialog).getByRole('combobox', { name: 'Target branch' });
     fireEvent.change(branch, { target: { value: 'main:other' } });
     expect(submit).toBeDisabled();
     fireEvent.change(branch, { target: { value: ' feature/work ' } });
@@ -383,6 +383,54 @@ describe('WorkbenchApp', () => {
       type: 'runOperation', repositoryId: 'repo-commit-range',
       operation: { kind: 'pull', rebase: true, remote: 'team/origin', branch: 'feature/work' },
     }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('lists and filters pull branches for the selected remote and submits the chosen branch', () => {
+    const { request, newest } = openPullFromDialog();
+    loadPullRemotes(request.requestId, ['origin', 'team/origin']);
+    act(() => window.dispatchEvent(new MessageEvent('message', { data: {
+      type: 'repositoryData', requestId: 'pull-branch-refs', repositoryId: 'repo-commit-range',
+      refs: ['origin/main', 'origin/feature/Log', 'team/origin/release'].map((name) => ({
+        fullName: `refs/remotes/${name}`, shortName: name, kind: 'remote',
+        remote: name.startsWith('team/') ? 'team/origin' : 'origin',
+        target: newest, ahead: 0, behind: 0, isCurrent: false,
+      })),
+      commits: [], filters: { text: '', branches: [], authors: [], paths: [] },
+      replace: false, hasMore: false,
+    } })));
+    const dialog = screen.getByRole('dialog', { name: 'Pull (Rebase) from…' });
+    const branch = within(dialog).getByRole('combobox', { name: 'Target branch' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show target branches' }));
+    const list = within(dialog).getByRole('listbox');
+    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['main', 'feature/Log']);
+    expect(within(list).getByRole('option', { name: 'main' })).toBeInTheDocument();
+    expect(within(list).queryByRole('option', { name: 'release' })).not.toBeInTheDocument();
+    fireEvent.change(branch, { target: { value: 'LOG' } });
+    expect(within(list).queryByRole('option', { name: 'main' })).not.toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('option', { name: 'feature/Log' }));
+    expect(branch).toHaveValue('feature/Log');
+    expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Remote' }), { target: { value: 'team/origin' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show target branches' }));
+    fireEvent.click(within(dialog).getByRole('option', { name: 'release' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pull (Rebase)' }));
+    expect(postedMessages).toContainEqual(expect.objectContaining({
+      type: 'runOperation', operation: { kind: 'pull', rebase: true, remote: 'team/origin', branch: 'release' },
+    }));
+  });
+
+  it('opens branch suggestions while typing and closes them with Escape before closing the dialog', () => {
+    const { request } = openPullFromDialog();
+    loadPullRemotes(request.requestId, ['origin']);
+    const branch = screen.getByRole('combobox', { name: 'Target branch' });
+    fireEvent.change(branch, { target: { value: 'custom/branch' } });
+    expect(screen.getByRole('listbox')).toHaveTextContent('No matching branches.');
+    fireEvent.keyDown(branch, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(branch).toHaveValue('custom/branch');
+    fireEvent.keyDown(branch, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -398,7 +446,7 @@ describe('WorkbenchApp', () => {
       } })));
       expect(screen.getByRole('alert')).toHaveTextContent('Unable to read remotes');
     }
-    fireEvent.change(screen.getByRole('textbox', { name: 'Target branch' }), { target: { value: 'main' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Target branch' }), { target: { value: 'main' } });
     expect(screen.getByRole('button', { name: 'Pull (Rebase)' })).toBeDisabled();
   });
 
@@ -410,7 +458,7 @@ describe('WorkbenchApp', () => {
     loadPullRemotes(request.requestId, ['stale']);
     expect(screen.queryByRole('option', { name: 'stale' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pull (Rebase)' })).toBeDisabled();
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Target branch' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Target branch' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(postedMessages.filter((message) => message.type === 'runOperation')).toEqual([]);
   });

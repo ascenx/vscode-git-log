@@ -1080,7 +1080,8 @@ select:focus-visible,
   color: var(--vscode-button-secondaryForeground);
 }
 
-.details-actions button:hover:not(:disabled) {
+.details-actions button:hover:not(:disabled),
+.operation-dialog-actions button:not([type='submit']):hover:not(:disabled) {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
@@ -1320,7 +1321,8 @@ select:focus-visible,
   opacity: 0.55;
 }
 
-.operation-dialog label {
+.operation-dialog label,
+.operation-dialog-field {
   display: grid;
   gap: 6px;
 }
@@ -1333,6 +1335,89 @@ select:focus-visible,
   border: 1px solid var(--vscode-input-border, transparent);
   background: var(--vscode-input-background);
   color: var(--vscode-input-foreground);
+}
+
+.remote-branch-select,
+.branch-combobox {
+  position: relative;
+  min-width: 0;
+}
+
+.operation-dialog .remote-branch-select select,
+.operation-dialog .branch-combobox input {
+  width: 100%;
+  padding-right: 34px;
+}
+
+.remote-branch-select select {
+  appearance: none;
+}
+
+.remote-branch-chevron {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.remote-branch-indicator,
+.branch-combobox-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.remote-branch-indicator {
+  pointer-events: none;
+}
+
+.branch-combobox-toggle {
+  cursor: pointer;
+}
+
+.branch-combobox-options {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--vscode-widget-border);
+  border-radius: 3px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-dropdown-foreground, var(--vscode-editorWidget-foreground));
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+}
+
+.branch-combobox-options [role='option'],
+.branch-combobox-empty {
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.branch-combobox-options [role='option'] {
+  cursor: pointer;
+}
+
+.branch-combobox-options [role='option']:hover,
+.branch-combobox-options [aria-selected='true'] {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.branch-combobox-empty {
+  color: var(--vscode-descriptionForeground);
 }
 
 .operation-dialog textarea {
@@ -1358,6 +1443,8 @@ select:focus-visible,
   padding: 3px 12px;
   border: 1px solid var(--vscode-button-border, transparent);
   border-radius: 3px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
 }
 
 .operation-dialog-actions button[type='submit'] {
